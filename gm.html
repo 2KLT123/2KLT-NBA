@@ -1,0 +1,1313 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>NBA 王朝 GM 模擬器 Pro</title>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --panel: #141923;
+      --panel-2: #1c2331;
+      --border: #2a3447;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --gold: #fbbf24;
+      --purple: #a855f7;
+      --blue: #38bdf8;
+      --green: #22c55e;
+      --red: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang HK", "Microsoft JhengHei", sans-serif;
+      padding-bottom: 84px;
+      overflow-x: hidden;
+    }
+
+    /* 頂部狀態列 */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(11, 14, 20, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .brand {
+      font-weight: 900;
+      font-size: 16px;
+      letter-spacing: 0.5px;
+    }
+
+    .brand span {
+      color: var(--gold);
+    }
+
+    .resources {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      font-size: 12px;
+    }
+
+    .pill {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-weight: 700;
+    }
+
+    .btn-add {
+      background: var(--gold);
+      color: #111;
+      border: none;
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-weight: 800;
+      font-size: 12px;
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+
+    .btn-add:active {
+      transform: scale(0.95);
+    }
+
+    /* 非阻塞提示訊息橫幅 */
+    #toast-banner {
+      display: none;
+      max-width: 540px;
+      margin: 10px auto 0;
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 700;
+      background: #1e293b;
+      border: 1px solid var(--gold);
+      color: var(--gold);
+      text-align: center;
+    }
+
+    main {
+      padding: 14px;
+      max-width: 540px;
+      margin: 0 auto;
+    }
+
+    .section {
+      display: none;
+    }
+
+    .section.active {
+      display: block;
+    }
+
+    /* 球星卡面設計 */
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    .player-card {
+      position: relative;
+      border-radius: 14px;
+      overflow: hidden;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+      transition: transform 0.15s ease;
+    }
+
+    .player-card:active {
+      transform: scale(0.98);
+    }
+
+    /* 星級邊框與光澤（6星最高） */
+    .star-6 {
+      border: 1.5px solid #f59e0b;
+      background: linear-gradient(155deg, #2b2109 0%, #141923 55%, #271b07 100%);
+      box-shadow: 0 0 18px rgba(245, 158, 11, 0.28);
+    }
+    .star-6::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: linear-gradient(115deg, transparent 30%, rgba(251, 191, 36, 0.18) 50%, transparent 70%);
+    }
+    .star-5 {
+      border: 1.5px solid #a855f7;
+      background: linear-gradient(155deg, #231238 0%, #141923 60%, #1b102b 100%);
+      box-shadow: 0 0 14px rgba(168, 85, 247, 0.22);
+    }
+    .star-4 {
+      border: 1.5px solid #38bdf8;
+      background: linear-gradient(155deg, #0f2537 0%, #141923 65%);
+    }
+    .star-3 {
+      border: 1px solid #94a3b8;
+      background: linear-gradient(155deg, #1e293b 0%, #141923 70%);
+    }
+    .star-2, .star-1 {
+      border: 1px solid var(--border);
+      background: var(--panel);
+    }
+
+    .card-top {
+      position: relative;
+      height: 132px;
+      overflow: hidden;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    .team-glow {
+      position: absolute;
+      inset: 0;
+      opacity: 0.45;
+    }
+
+    .badge-ovr {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      z-index: 2;
+      background: rgba(0, 0, 0, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 8px;
+      padding: 3px 7px;
+      text-align: center;
+      line-height: 1.1;
+    }
+
+    .badge-ovr .num {
+      font-size: 16px;
+      font-weight: 900;
+    }
+
+    .badge-ovr .pos {
+      font-size: 10px;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .badge-stars {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      z-index: 2;
+      font-size: 11px;
+      font-weight: 900;
+      padding: 2px 7px;
+      border-radius: 6px;
+      letter-spacing: 0.5px;
+    }
+    .star-6 .badge-stars {
+      background: var(--gold);
+      color: #111;
+    }
+    .star-5 .badge-stars {
+      background: var(--purple);
+      color: #fff;
+    }
+    .star-4 .badge-stars {
+      background: var(--blue);
+      color: #082f49;
+    }
+    .star-3 .badge-stars {
+      background: #64748b;
+      color: #fff;
+    }
+    .star-2 .badge-stars, .star-1 .badge-stars {
+      background: #334155;
+      color: #cbd5e1;
+    }
+
+    .headshot {
+      position: relative;
+      z-index: 1;
+      width: 148px;
+      height: 112px;
+      object-fit: cover;
+      object-position: top center;
+      filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.7));
+    }
+
+    .jersey-fallback {
+      position: relative;
+      z-index: 1;
+      width: 76px;
+      height: 84px;
+      margin-bottom: 10px;
+      border-radius: 12px 12px 6px 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.5);
+      font-weight: 900;
+    }
+
+    .jersey-fallback .tm {
+      font-size: 10px;
+      opacity: 0.85;
+      letter-spacing: 1px;
+    }
+
+    .jersey-fallback .no {
+      font-size: 26px;
+      line-height: 1.1;
+    }
+
+    .card-body {
+      padding: 9px 10px 10px;
+    }
+
+    /* 純英文球星名防折行處理 */
+    .player-name {
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .player-sub {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    .stars {
+      color: var(--gold);
+      letter-spacing: 1px;
+    }
+
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      margin-top: 8px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 10px;
+      text-align: center;
+      color: var(--muted);
+    }
+
+    .stats-row b {
+      display: block;
+      color: var(--text);
+      font-size: 12px;
+    }
+
+    /* 按鈕與控制區 */
+    .gacha-box {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      text-align: center;
+    }
+
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    button.primary {
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      color: #111;
+      border: none;
+      border-radius: 10px;
+      padding: 11px;
+      font-weight: 800;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    button.secondary {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    button:active {
+      opacity: 0.88;
+    }
+
+    /* 陣容槽位 */
+    .cap-bar {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+
+    .progress {
+      height: 8px;
+      background: #0f172a;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 6px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: var(--green);
+      transition: width 0.25s;
+    }
+
+    .lineup-slot {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    select {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 8px;
+      font-size: 12px;
+      max-width: 225px;
+    }
+
+    /* 賽季模擬 */
+    .sim-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+
+    .log-box {
+      background: #090c10;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      max-height: 300px;
+      overflow-y: auto;
+      font-size: 12px;
+      line-height: 1.6;
+    }
+
+    .log-item {
+      border-bottom: 1px solid #161d29;
+      padding: 6px 0;
+    }
+
+    .win {
+      color: var(--green);
+      font-weight: 700;
+    }
+
+    .loss {
+      color: var(--red);
+      font-weight: 700;
+    }
+
+    /* 底部導覽列 */
+    nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 20;
+      background: rgba(20, 25, 35, 0.96);
+      backdrop-filter: blur(10px);
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+    }
+
+    nav button {
+      background: none;
+      border: none;
+      color: var(--muted);
+      padding: 13px 0;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    nav button.active {
+      color: var(--gold);
+      border-top: 2px solid var(--gold);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 頂部狀態列 -->
+  <header>
+    <div class="brand">NBA 王朝 <span>GM</span></div>
+    <div class="resources">
+      <div class="pill">資金: $<span id="coins">4500</span></div>
+      <button class="btn-add" onclick="addCoins()">+2000</button>
+      <button class="btn-add" style="background:#334155; color:#f1f5f9;" onclick="resetGame()">重設</button>
+    </div>
+  </header>
+
+  <!-- 提示橫幅 -->
+  <div id="toast-banner"></div>
+
+  <main>
+    <!-- 分頁 1：球探抽卡 -->
+    <section id="tab-gacha" class="section active">
+      <div class="gacha-box">
+        <div style="font-size:15px; font-weight:800;">頂級球探中心</div>
+        <div style="font-size:12px; color:var(--muted); margin-top:4px;">
+          機率：6★ 2.5% ｜ 5★ 6% ｜ 4★ 12% ｜ 3★ 19.5% ｜ 2★ 25% ｜ 1★ 35%<br>（重複自動升星）
+        </div>
+        <div class="btn-row">
+          <button class="secondary" onclick="pullGacha(1)">單抽 ($200)</button>
+          <button class="primary" onclick="pullGacha(5)">五連抽 ($900)</button>
+        </div>
+      </div>
+      <div id="gacha-result" class="card-grid"></div>
+    </section>
+
+    <!-- 分頁 2：我的球員 -->
+    <section id="tab-roster" class="section">
+      <h3 style="font-size:14px; margin:0 0 8px;">我的球員名單（<span id="roster-count">0</span>）</h3>
+      <div style="font-size:11px; color:var(--muted); margin-bottom:12px; padding:8px 10px; background:rgba(251,191,36,0.08); border-radius:8px; border:1px solid rgba(251,191,36,0.2); line-height:1.55;">
+        <b style="color:var(--gold);">升級機制</b><br>
+        ① 首次抽到 → 獲得球員（ 1★）<br>
+        ② 重複抽到 → 提升星級（最高 5★）<br>
+        ③ 已滿 5★ 後再抽到 → 轉成碎片<br>
+        ④ 每 5 個碎片可升級一次：能力 +1、薪資 +$5M（最多 10 次）
+      </div>
+      <div id="roster-grid" class="card-grid"></div>
+    </section>
+
+    <!-- 分頁 3：薪資帽陣容 -->
+    <section id="tab-lineup" class="section">
+      <div class="cap-bar">
+        <div style="display:flex; justify-content:space-between; font-size:13px; font-weight:700;">
+          <span>薪資帽上限：$<span id="salary-cap">145</span>M</span>
+          <span>目前總薪資：$<span id="total-sal">0</span>M</span>
+        </div>
+        <div class="progress">
+          <div id="cap-fill" class="progress-fill" style="width:0%"></div>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px;">
+          <span style="font-size:12px; color:var(--muted);">陣容總評：<b id="team-ovr" style="color:var(--gold);">0</b></span>
+          <button class="secondary" style="padding:6px 10px; font-size:12px;" onclick="autoLineup()">智能最佳陣容</button>
+        </div>
+        <div style="font-size:11px; color:var(--muted); margin-top:10px; padding:6px 8px; background:rgba(251,191,36,0.08); border-radius:8px; border:1px solid rgba(251,191,36,0.2);">
+          勝率 ≥70%（≥14勝）可永久提升薪資帽 +$10M
+        </div>
+      </div>
+      <div id="lineup-slots"></div>
+    </section>
+
+    <!-- 分頁 4：模擬賽季 -->
+    <section id="tab-season" class="section">
+      <div class="sim-card">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <div>
+            <div style="font-size:15px; font-weight:800;">第 <span id="season-num">1</span> 賽季常規賽</div>
+            <div style="font-size:12px; color:var(--muted); margin-top:2px;">
+              戰績：<b id="wins" style="color:var(--green);">0</b> 勝 <b id="losses" style="color:var(--red);">0</b> 負（共 20 場）
+            </div>
+          </div>
+          <div class="pill">總冠軍：<span id="rings" style="color:var(--gold);">0</span> 冠</div>
+        </div>
+        <div class="btn-row">
+          <button class="secondary" onclick="simGames(1)">模擬下一場</button>
+          <button class="primary" onclick="simGames(20)">模擬餘下賽季</button>
+        </div>
+      </div>
+      <div class="log-box" id="season-log">
+        <div style="color:var(--muted);">完成 5 個位置陣容配置後，即可開始模擬賽季！</div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 底部導覽列 -->
+  <nav>
+    <button class="active" onclick="switchTab('gacha', this)">球探抽卡</button>
+    <button onclick="switchTab('roster', this)">我的球員</button>
+    <button onclick="switchTab('lineup', this)">陣容配置</button>
+    <button onclick="switchTab('season', this)">模擬賽季</button>
+  </nav>
+
+  <script>
+    // 球員資料庫：全部球員名稱嚴格使用英文，介面與數值說明為繁體中文
+const PLAYERS_DB = [
+      { id: 'mj', nbaId: 893, name: 'Michael Jordan', pos: 'SG', stars: 6, ovr: 99, salary: 48, off: 99, def: 96, reb: 78, team: 'CHI', num: '23', color: '#CE1141' },
+      { id: 'lbj', nbaId: 2544, name: 'LeBron James', pos: 'SF', stars: 6, ovr: 98, salary: 47, off: 97, def: 90, reb: 88, team: 'LAL', num: '23', color: '#552583' },
+      { id: 'kobe', nbaId: 977, name: 'Kobe Bryant', pos: 'SG', stars: 6, ovr: 98, salary: 46, off: 98, def: 92, reb: 74, team: 'LAL', num: '24', color: '#FDB927' },
+      { id: 'curry', nbaId: 201939, name: 'Stephen Curry', pos: 'PG', stars: 6, ovr: 97, salary: 46, off: 99, def: 76, reb: 68, team: 'GSW', num: '30', color: '#1D428A' },
+      { id: 'jokic', nbaId: 203999, name: 'Nikola Jokic', pos: 'C', stars: 6, ovr: 97, salary: 46, off: 98, def: 82, reb: 97, team: 'DEN', num: '15', color: '#0E2240' },
+      { id: 'wemby', nbaId: 1641705, name: 'Victor Wembanyama', pos: 'C', stars: 6, ovr: 96, salary: 42, off: 91, def: 99, reb: 96, team: 'SAS', num: '1', color: '#8A8D8F' },
+      { id: 'sga', nbaId: 1628983, name: 'Shai Gilgeous-Alexander', short: 'SGA', pos: 'PG', stars: 5, ovr: 95, salary: 38, off: 96, def: 87, reb: 72, team: 'OKC', num: '2', color: '#007AC1' },
+      { id: 'luka', nbaId: 1629029, name: 'Luka Doncic', pos: 'PG', stars: 5, ovr: 95, salary: 40, off: 97, def: 75, reb: 85, team: 'DAL', num: '77', color: '#00538C' },
+      { id: 'giannis', nbaId: 203507, name: 'Giannis Antetokounmpo', short: '字母哥', pos: 'PF', stars: 5, ovr: 96, salary: 43, off: 95, def: 94, reb: 95, team: 'MIL', num: '34', color: '#00471B' },
+      { id: 'kd', nbaId: 201142, name: 'Kevin Durant', pos: 'SF', stars: 5, ovr: 95, salary: 41, off: 97, def: 83, reb: 82, team: 'PHX', num: '35', color: '#1D1160' },
+      { id: 'tatum', nbaId: 1628369, name: 'Jayson Tatum', pos: 'SF', stars: 5, ovr: 93, salary: 35, off: 92, def: 87, reb: 84, team: 'BOS', num: '0', color: '#007A33' },
+      { id: 'ad', nbaId: 203076, name: 'Anthony Davis', pos: 'PF', stars: 5, ovr: 94, salary: 38, off: 89, def: 96, reb: 94, team: 'LAL', num: '3', color: '#552583' },
+      { id: 'embiid', nbaId: 203954, name: 'Joel Embiid', short: '9LMB!!!', pos: 'C', stars: 5, ovr: 94, salary: 40, off: 93, def: 90, reb: 95, team: 'PHI', num: '21', color: '#006BB6' },
+      { id: 'ant', nbaId: 1630162, name: 'Anthony Edwards', pos: 'SG', stars: 5, ovr: 93, salary: 36, off: 94, def: 82, reb: 70, team: 'MIN', num: '5', color: '#0C2340' },
+      { id: 'booker', nbaId: 1626164, name: 'Devin Booker', pos: 'SG', stars: 5, ovr: 92, salary: 35, off: 95, def: 76, reb: 65, team: 'PHX', num: '1', color: '#1D1160' },
+      { id: 'kawhi', nbaId: 202695, name: 'Kawhi Leonard', pos: 'SF', stars: 5, ovr: 93, salary: 37, off: 91, def: 95, reb: 78, team: 'LAC', num: '2', color: '#C8102E' },
+      { id: 'brunson', nbaId: 1628973, name: 'Jalen Brunson', pos: 'PG', stars: 5, ovr: 91, salary: 32, off: 93, def: 78, reb: 55, team: 'NYK', num: '11', color: '#006BB6' },
+      { id: 'mitchell', nbaId: 1628378, name: 'Donovan Mitchell', pos: 'SG', stars: 5, ovr: 91, salary: 33, off: 94, def: 80, reb: 60, team: 'CLE', num: '45', color: '#860038' },
+      { id: 'murrayj', nbaId: 1627750, name: 'Jamal Murray', pos: 'PG', stars: 5, ovr: 88, salary: 28, off: 90, def: 78, reb: 50, team: 'DEN', num: '27', color: '#0E2240' },
+      { id: 'fox', nbaId: 1628368, name: 'De\'Aaron Fox', pos: 'PG', stars: 5, ovr: 88, salary: 28, off: 90, def: 82, reb: 55, team: 'SAC', num: '5', color: '#5A2D81' },
+      { id: 'butler', nbaId: 202710, name: 'Jimmy Butler', pos: 'SF', stars: 4, ovr: 89, salary: 30, off: 88, def: 90, reb: 72, team: 'MIA', num: '22', color: '#98002E' },
+      { id: 'haliburton', nbaId: 1630169, name: 'Tyrese Haliburton', pos: 'PG', stars: 4, ovr: 88, salary: 27, off: 89, def: 75, reb: 50, team: 'IND', num: '0', color: '#002D62' },
+      { id: 'maxey', nbaId: 1630178, name: 'Tyrese Maxey', pos: 'PG', stars: 4, ovr: 87, salary: 26, off: 90, def: 74, reb: 48, team: 'PHI', num: '0', color: '#006BB6' },
+      { id: 'brown', nbaId: 1627759, name: 'Jaylen Brown', pos: 'SG', stars: 4, ovr: 88, salary: 29, off: 89, def: 84, reb: 70, team: 'BOS', num: '7', color: '#007A33' },
+      { id: 'bam', nbaId: 1628389, name: 'Bam Adebayo', pos: 'C', stars: 4, ovr: 87, salary: 28, off: 80, def: 92, reb: 90, team: 'MIA', num: '13', color: '#98002E' },
+      { id: 'kat', nbaId: 1626157, name: 'Karl-Anthony Towns', pos: 'C', stars: 4, ovr: 88, salary: 32, off: 90, def: 78, reb: 92, team: 'NYK', num: '32', color: '#006BB6' },
+      { id: 'paolo', nbaId: 1631094, name: 'Paolo Banchero', pos: 'PF', stars: 4, ovr: 87, salary: 25, off: 88, def: 80, reb: 85, team: 'ORL', num: '5', color: '#0077C0' },
+      { id: 'scottie', nbaId: 1630567, name: 'Scottie Barnes', pos: 'SF', stars: 4, ovr: 86, salary: 24, off: 84, def: 88, reb: 82, team: 'TOR', num: '4', color: '#CE1141' },
+      { id: 'zion', nbaId: 1629627, name: 'Zion Williamson', pos: 'PF', stars: 4, ovr: 88, salary: 30, off: 92, def: 78, reb: 88, team: 'NOP', num: '1', color: '#0C2340' },
+      { id: 'ja', nbaId: 1629630, name: 'Ja Morant', pos: 'PG', stars: 4, ovr: 87, salary: 29, off: 91, def: 72, reb: 55, team: 'MEM', num: '12', color: '#5D76A9' },
+      { id: 'white', nbaId: 1628401, name: 'Derrick White', pos: 'PG', stars: 4, ovr: 85, salary: 18, off: 82, def: 89, reb: 68, team: 'BOS', num: '9', color: '#007A33' },
+      { id: 'og', nbaId: 1628384, name: 'OG Anunoby', pos: 'SF', stars: 4, ovr: 84, salary: 19, off: 79, def: 91, reb: 74, team: 'NYK', num: '8', color: '#006BB6' },
+      { id: 'cade', nbaId: 1630595, name: 'Cade Cunningham', pos: 'PG', stars: 4, ovr: 86, salary: 24, off: 87, def: 78, reb: 55, team: 'DET', num: '2', color: '#C8102E' },
+      { id: 'franz', nbaId: 1630532, name: 'Franz Wagner', pos: 'SF', stars: 4, ovr: 85, salary: 22, off: 86, def: 80, reb: 70, team: 'ORL', num: '22', color: '#0077C0' },
+      { id: 'jaren', nbaId: 1628991, name: 'Jaren Jackson Jr.', pos: 'PF', stars: 4, ovr: 85, salary: 23, off: 82, def: 92, reb: 80, team: 'MEM', num: '13', color: '#5D76A9' },
+      { id: 'sabonis', nbaId: 1627734, name: 'Domantas Sabonis', pos: 'C', stars: 4, ovr: 86, salary: 26, off: 85, def: 78, reb: 95, team: 'SAC', num: '11', color: '#5A2D81' },
+      { id: 'lauri', nbaId: 1628374, name: 'Lauri Markkanen', pos: 'PF', stars: 4, ovr: 85, salary: 22, off: 88, def: 75, reb: 80, team: 'UTA', num: '23', color: '#002B5C' },
+      { id: 'mikal', nbaId: 1628969, name: 'Mikal Bridges', pos: 'SF', stars: 4, ovr: 84, salary: 20, off: 82, def: 88, reb: 60, team: 'NYK', num: '25', color: '#006BB6' },
+      { id: 'siakam', nbaId: 1627783, name: 'Pascal Siakam', pos: 'PF', stars: 4, ovr: 85, salary: 25, off: 86, def: 82, reb: 80, team: 'IND', num: '43', color: '#002D62' },
+      { id: 'harden', nbaId: 201935, name: 'James Harden', pos: 'PG', stars: 4, ovr: 85, salary: 28, off: 90, def: 72, reb: 55, team: 'LAC', num: '1', color: '#C8102E' },
+      { id: 'porzingis', nbaId: 204001, name: 'Kristaps Porzingis', pos: 'C', stars: 4, ovr: 84, salary: 24, off: 86, def: 82, reb: 85, team: 'BOS', num: '8', color: '#007A33' },
+      { id: 'randle', nbaId: 203944, name: 'Julius Randle', pos: 'PF', stars: 4, ovr: 84, salary: 24, off: 88, def: 75, reb: 85, team: 'MIN', num: '30', color: '#0C2340' },
+      { id: 'mpj', nbaId: 1629008, name: 'Michael Porter Jr.', pos: 'SF', stars: 4, ovr: 83, salary: 20, off: 88, def: 75, reb: 70, team: 'DEN', num: '1', color: '#0E2240' },
+      { id: 'lamelo', nbaId: 1630163, name: 'LaMelo Ball', pos: 'PG', stars: 4, ovr: 85, salary: 25, off: 88, def: 70, reb: 60, team: 'CHA', num: '1', color: '#1D1160' },
+      { id: 'trae', nbaId: 1629027, name: 'Trae Young', pos: 'PG', stars: 4, ovr: 86, salary: 28, off: 92, def: 65, reb: 45, team: 'ATL', num: '11', color: '#E03A3E' },
+      { id: 'pg', nbaId: 202331, name: 'Paul George', pos: 'SF', stars: 4, ovr: 86, salary: 30, off: 88, def: 85, reb: 70, team: 'PHI', num: '8', color: '#006BB6' },
+      { id: 'kyrie', nbaId: 202681, name: 'Kyrie Irving', pos: 'PG', stars: 4, ovr: 88, salary: 32, off: 94, def: 72, reb: 50, team: 'DAL', num: '11', color: '#00538C' },
+      { id: 'dame', nbaId: 203081, name: 'Damian Lillard', pos: 'PG', stars: 4, ovr: 87, salary: 31, off: 93, def: 70, reb: 48, team: 'MIL', num: '0', color: '#00471B' },
+      { id: 'beal', nbaId: 203078, name: 'Bradley Beal', pos: 'SG', stars: 4, ovr: 84, salary: 28, off: 90, def: 72, reb: 50, team: 'PHX', num: '3', color: '#1D1160' },
+      { id: 'lavine', nbaId: 203897, name: 'Zach LaVine', pos: 'SG', stars: 4, ovr: 84, salary: 26, off: 90, def: 70, reb: 50, team: 'CHI', num: '8', color: '#CE1141' },
+      { id: 'reid', nbaId: 1629675, name: 'Naz Reid', pos: 'PF', stars: 3, ovr: 83, salary: 14, off: 84, def: 78, reb: 82, team: 'MIN', num: '11', color: '#0C2340' },
+      { id: 'caruso', nbaId: 1627936, name: 'Alex Caruso', pos: 'SG', stars: 3, ovr: 82, salary: 12, off: 74, def: 92, reb: 65, team: 'OKC', num: '9', color: '#007AC1' },
+      { id: 'hart', nbaId: 1628404, name: 'Josh Hart', pos: 'SG', stars: 3, ovr: 82, salary: 15, off: 77, def: 84, reb: 86, team: 'NYK', num: '3', color: '#F58426' },
+      { id: 'gafford', nbaId: 1629655, name: 'Daniel Gafford', pos: 'C', stars: 3, ovr: 81, salary: 13, off: 78, def: 84, reb: 85, team: 'DAL', num: '21', color: '#00538C' },
+      { id: 'jrue', nbaId: 201950, name: 'Jrue Holiday', pos: 'PG', stars: 3, ovr: 83, salary: 22, off: 80, def: 90, reb: 58, team: 'BOS', num: '4', color: '#007A33' },
+      { id: 'draymond', nbaId: 203110, name: 'Draymond Green', pos: 'PF', stars: 3, ovr: 82, salary: 18, off: 72, def: 92, reb: 80, team: 'GSW', num: '23', color: '#1D428A' },
+      { id: 'gobert', nbaId: 203497, name: 'Rudy Gobert', pos: 'C', stars: 3, ovr: 84, salary: 24, off: 70, def: 96, reb: 95, team: 'MIN', num: '27', color: '#0C2340' },
+      { id: 'sengun', nbaId: 1630578, name: 'Alperen Sengun', pos: 'C', stars: 3, ovr: 84, salary: 20, off: 86, def: 80, reb: 90, team: 'HOU', num: '28', color: '#CE1141' },
+      { id: 'chet', nbaId: 1631096, name: 'Chet Holmgren', pos: 'C', stars: 3, ovr: 84, salary: 18, off: 82, def: 90, reb: 85, team: 'OKC', num: '7', color: '#007AC1' },
+      { id: 'jarrett', nbaId: 1628386, name: 'Jarrett Allen', pos: 'C', stars: 3, ovr: 83, salary: 18, off: 78, def: 88, reb: 92, team: 'CLE', num: '31', color: '#860038' },
+      { id: 'mobley', nbaId: 1630596, name: 'Evan Mobley', pos: 'PF', stars: 3, ovr: 84, salary: 20, off: 80, def: 90, reb: 88, team: 'CLE', num: '4', color: '#860038' },
+      { id: 'garland', nbaId: 1629636, name: 'Darius Garland', pos: 'PG', stars: 3, ovr: 84, salary: 22, off: 88, def: 72, reb: 45, team: 'CLE', num: '10', color: '#860038' },
+      { id: 'herro', nbaId: 1629639, name: 'Tyler Herro', pos: 'SG', stars: 3, ovr: 83, salary: 20, off: 87, def: 70, reb: 55, team: 'MIA', num: '14', color: '#98002E' },
+      { id: 'powell', nbaId: 1626181, name: 'Norman Powell', pos: 'SG', stars: 3, ovr: 82, salary: 16, off: 86, def: 75, reb: 50, team: 'LAC', num: '24', color: '#C8102E' },
+      { id: 'zubac', nbaId: 1627826, name: 'Ivica Zubac', pos: 'C', stars: 3, ovr: 82, salary: 15, off: 78, def: 84, reb: 90, team: 'LAC', num: '40', color: '#C8102E' },
+      { id: 'turner', nbaId: 1626167, name: 'Myles Turner', pos: 'C', stars: 3, ovr: 83, salary: 18, off: 80, def: 90, reb: 85, team: 'IND', num: '33', color: '#002D62' },
+      { id: 'mathurin', nbaId: 1631097, name: 'Bennedict Mathurin', pos: 'SG', stars: 3, ovr: 81, salary: 14, off: 84, def: 72, reb: 55, team: 'IND', num: '00', color: '#002D62' },
+      { id: 'suggs', nbaId: 1630591, name: 'Jalen Suggs', pos: 'PG', stars: 3, ovr: 82, salary: 15, off: 80, def: 85, reb: 55, team: 'ORL', num: '4', color: '#0077C0' },
+      { id: 'wendell', nbaId: 1628976, name: 'Wendell Carter Jr.', pos: 'C', stars: 3, ovr: 81, salary: 14, off: 78, def: 82, reb: 88, team: 'ORL', num: '34', color: '#0077C0' },
+      { id: 'rj', nbaId: 1629628, name: 'RJ Barrett', pos: 'SG', stars: 3, ovr: 81, salary: 16, off: 83, def: 75, reb: 65, team: 'TOR', num: '9', color: '#CE1141' },
+      { id: 'quickley', nbaId: 1630193, name: 'Immanuel Quickley', pos: 'PG', stars: 3, ovr: 82, salary: 15, off: 85, def: 72, reb: 45, team: 'TOR', num: '5', color: '#CE1141' },
+      { id: 'poeltl', nbaId: 1627751, name: 'Jakob Poeltl', pos: 'C', stars: 3, ovr: 81, salary: 14, off: 75, def: 84, reb: 90, team: 'TOR', num: '19', color: '#CE1141' },
+      { id: 'ingram', nbaId: 1627742, name: 'Brandon Ingram', pos: 'SF', stars: 3, ovr: 84, salary: 24, off: 88, def: 75, reb: 65, team: 'TOR', num: '3', color: '#CE1141' },
+      { id: 'cj', nbaId: 203468, name: 'CJ McCollum', pos: 'SG', stars: 3, ovr: 83, salary: 20, off: 87, def: 72, reb: 50, team: 'NOP', num: '3', color: '#0C2340' },
+      { id: 'herb', nbaId: 1630530, name: 'Herbert Jones', pos: 'SF', stars: 3, ovr: 81, salary: 12, off: 75, def: 90, reb: 60, team: 'NOP', num: '5', color: '#0C2340' },
+      { id: 'valanciunas', nbaId: 202685, name: 'Jonas Valanciunas', pos: 'C', stars: 3, ovr: 81, salary: 14, off: 80, def: 78, reb: 90, team: 'WAS', num: '17', color: '#002B5C' },
+      { id: 'poole', nbaId: 1629673, name: 'Jordan Poole', pos: 'SG', stars: 3, ovr: 81, salary: 18, off: 86, def: 68, reb: 45, team: 'WAS', num: '13', color: '#002B5C' },
+      { id: 'coulibaly', nbaId: 1641731, name: 'Bilal Coulibaly', pos: 'SF', stars: 3, ovr: 80, salary: 10, off: 78, def: 82, reb: 60, team: 'WAS', num: '0', color: '#002B5C' },
+      { id: 'kuzma', nbaId: 1628398, name: 'Kyle Kuzma', pos: 'PF', stars: 3, ovr: 81, salary: 18, off: 84, def: 72, reb: 70, team: 'WAS', num: '33', color: '#002B5C' },
+      { id: 'ausar', nbaId: 1641709, name: 'Ausar Thompson', pos: 'SF', stars: 3, ovr: 80, salary: 10, off: 78, def: 85, reb: 70, team: 'DET', num: '9', color: '#C8102E' },
+      { id: 'amen', nbaId: 1641710, name: 'Amen Thompson', pos: 'SG', stars: 3, ovr: 82, salary: 14, off: 80, def: 85, reb: 70, team: 'HOU', num: '1', color: '#CE1141' },
+      { id: 'duren', nbaId: 1631105, name: 'Jalen Duren', pos: 'C', stars: 3, ovr: 81, salary: 12, off: 78, def: 82, reb: 90, team: 'DET', num: '0', color: '#C8102E' },
+      { id: 'grant', nbaId: 203924, name: 'Jerami Grant', pos: 'PF', stars: 3, ovr: 82, salary: 18, off: 84, def: 80, reb: 70, team: 'POR', num: '9', color: '#E03A3E' },
+      { id: 'ayton', nbaId: 1629028, name: 'Deandre Ayton', pos: 'C', stars: 3, ovr: 82, salary: 18, off: 82, def: 80, reb: 90, team: 'POR', num: '2', color: '#E03A3E' },
+      { id: 'sharpe', nbaId: 1631101, name: 'Shaedon Sharpe', pos: 'SG', stars: 3, ovr: 81, salary: 12, off: 84, def: 72, reb: 55, team: 'POR', num: '17', color: '#E03A3E' },
+      { id: 'scoot', nbaId: 1630703, name: 'Scoot Henderson', pos: 'PG', stars: 3, ovr: 80, salary: 12, off: 82, def: 75, reb: 50, team: 'POR', num: '00', color: '#E03A3E' },
+      { id: 'clarkson', nbaId: 203903, name: 'Jordan Clarkson', pos: 'SG', stars: 3, ovr: 81, salary: 14, off: 86, def: 68, reb: 50, team: 'UTA', num: '00', color: '#002B5C' },
+      { id: 'collins', nbaId: 1628381, name: 'John Collins', pos: 'PF', stars: 3, ovr: 81, salary: 16, off: 84, def: 75, reb: 80, team: 'UTA', num: '20', color: '#002B5C' },
+      { id: 'keyonte', nbaId: 1641718, name: 'Keyonte George', pos: 'PG', stars: 3, ovr: 80, salary: 10, off: 84, def: 70, reb: 45, team: 'UTA', num: '3', color: '#002B5C' },
+      { id: 'murray', nbaId: 1627749, name: 'Dejounte Murray', pos: 'PG', stars: 3, ovr: 83, salary: 20, off: 85, def: 82, reb: 60, team: 'NOP', num: '5', color: '#0C2340' },
+      { id: 'brooks', nbaId: 1628415, name: 'Dillon Brooks', pos: 'SF', stars: 3, ovr: 80, salary: 14, off: 80, def: 85, reb: 55, team: 'HOU', num: '9', color: '#CE1141' },
+      { id: 'green', nbaId: 1630224, name: 'Jalen Green', pos: 'SG', stars: 3, ovr: 82, salary: 16, off: 86, def: 70, reb: 50, team: 'HOU', num: '4', color: '#CE1141' },
+      { id: 'jabari', nbaId: 1631095, name: 'Jabari Smith Jr.', pos: 'PF', stars: 3, ovr: 81, salary: 14, off: 80, def: 82, reb: 80, team: 'HOU', num: '1', color: '#CE1141' },
+      { id: 'clingan', nbaId: 1642267, name: 'Donovan Clingan', pos: 'C', stars: 3, ovr: 79, salary: 8, off: 75, def: 82, reb: 88, team: 'POR', num: '23', color: '#E03A3E' },
+      { id: 'miller', nbaId: 1641706, name: 'Brandon Miller', pos: 'SF', stars: 3, ovr: 81, salary: 12, off: 84, def: 75, reb: 60, team: 'CHA', num: '24', color: '#1D1160' },
+      { id: 'markwilliams', nbaId: 1631109, name: 'Mark Williams', pos: 'C', stars: 3, ovr: 80, salary: 10, off: 78, def: 82, reb: 90, team: 'CHA', num: '5', color: '#1D1160' },
+      { id: 'miles', nbaId: 1628970, name: 'Miles Bridges', pos: 'SF', stars: 3, ovr: 82, salary: 16, off: 84, def: 75, reb: 70, team: 'CHA', num: '0', color: '#1D1160' },
+      { id: 'okongwu', nbaId: 1630168, name: 'Onyeka Okongwu', pos: 'C', stars: 3, ovr: 80, salary: 12, off: 78, def: 85, reb: 85, team: 'ATL', num: '17', color: '#E03A3E' },
+      { id: 'jalenj', nbaId: 1630552, name: 'Jalen Johnson', pos: 'SF', stars: 3, ovr: 81, salary: 12, off: 82, def: 80, reb: 75, team: 'ATL', num: '1', color: '#E03A3E' },
+      { id: 'hunter', nbaId: 1629020, name: 'De\'Andre Hunter', pos: 'SF', stars: 3, ovr: 80, salary: 14, off: 82, def: 78, reb: 60, team: 'ATL', num: '12', color: '#E03A3E' },
+      { id: 'clax', nbaId: 1629651, name: 'Nic Claxton', pos: 'C', stars: 3, ovr: 81, salary: 14, off: 75, def: 88, reb: 90, team: 'BKN', num: '33', color: '#000000' },
+      { id: 'jalenw', nbaId: 1631114, name: 'Jalen Williams', pos: 'SG', stars: 3, ovr: 84, salary: 18, off: 86, def: 80, reb: 55, team: 'OKC', num: '8', color: '#007AC1' },
+      { id: 'camj', nbaId: 1629661, name: 'Cameron Johnson', pos: 'SF', stars: 3, ovr: 81, salary: 16, off: 84, def: 75, reb: 55, team: 'BKN', num: '2', color: '#000000' },
+      { id: 'dfs', nbaId: 1628418, name: 'Dorian Finney-Smith', pos: 'PF', stars: 3, ovr: 80, salary: 12, off: 78, def: 85, reb: 65, team: 'BKN', num: '28', color: '#000000' },
+      { id: 'schroder', nbaId: 203471, name: 'Dennis Schroder', pos: 'PG', stars: 3, ovr: 80, salary: 12, off: 82, def: 75, reb: 40, team: 'BKN', num: '17', color: '#000000' },
+      { id: 'pj', nbaId: 1629023, name: 'P.J. Washington', pos: 'PF', stars: 3, ovr: 81, salary: 14, off: 82, def: 80, reb: 75, team: 'DAL', num: '25', color: '#00538C' },
+      { id: 'horford', nbaId: 201143, name: 'Al Horford', pos: 'C', stars: 3, ovr: 81, salary: 14, off: 78, def: 85, reb: 80, team: 'BOS', num: '42', color: '#007A33' },
+      { id: 'pritchard', nbaId: 1630202, name: 'Payton Pritchard', pos: 'PG', stars: 3, ovr: 80, salary: 10, off: 84, def: 70, reb: 40, team: 'BOS', num: '11', color: '#007A33' },
+      { id: 'hauser', nbaId: 1630573, name: 'Sam Hauser', pos: 'SF', stars: 3, ovr: 79, salary: 8, off: 82, def: 72, reb: 50, team: 'BOS', num: '30', color: '#007A33' },
+      { id: 'keegan', nbaId: 1631099, name: 'Keegan Murray', pos: 'PF', stars: 3, ovr: 81, salary: 12, off: 84, def: 78, reb: 70, team: 'SAC', num: '13', color: '#5A2D81' },
+      { id: 'huerter', nbaId: 1628989, name: 'Kevin Huerter', pos: 'SG', stars: 3, ovr: 80, salary: 14, off: 84, def: 72, reb: 50, team: 'SAC', num: '9', color: '#5A2D81' },
+      { id: 'monk', nbaId: 1628370, name: 'Malik Monk', pos: 'SG', stars: 3, ovr: 81, salary: 14, off: 86, def: 70, reb: 45, team: 'SAC', num: '0', color: '#5A2D81' },
+      { id: 'vucevic', nbaId: 202696, name: 'Nikola Vucevic', pos: 'C', stars: 3, ovr: 82, salary: 18, off: 82, def: 78, reb: 90, team: 'CHI', num: '9', color: '#CE1141' },
+      { id: 'coby', nbaId: 1629632, name: 'Coby White', pos: 'PG', stars: 3, ovr: 81, salary: 14, off: 86, def: 70, reb: 45, team: 'CHI', num: '0', color: '#CE1141' },
+      { id: 'pwill', nbaId: 1630172, name: 'Patrick Williams', pos: 'PF', stars: 3, ovr: 79, salary: 10, off: 78, def: 80, reb: 70, team: 'CHI', num: '44', color: '#CE1141' },
+      { id: 'naw', nbaId: 1629638, name: 'Nickeil Alexander-Walker', short: 'NAW', pos: 'SG', stars: 3, ovr: 80, salary: 12, off: 82, def: 82, reb: 50, team: 'MIN', num: '9', color: '#0C2340' },
+      { id: 'mcdaniels', nbaId: 1630183, name: 'Jaden McDaniels', pos: 'SF', stars: 3, ovr: 81, salary: 12, off: 78, def: 88, reb: 60, team: 'MIN', num: '3', color: '#0C2340' },
+      { id: 'conley', nbaId: 201144, name: 'Mike Conley', pos: 'PG', stars: 3, ovr: 80, salary: 14, off: 80, def: 80, reb: 40, team: 'MIN', num: '10', color: '#0C2340' },
+      { id: 'divincenzo', nbaId: 1628978, name: 'Donte DiVincenzo', pos: 'SG', stars: 3, ovr: 81, salary: 14, off: 84, def: 80, reb: 55, team: 'MIN', num: '0', color: '#0C2340' },
+      { id: 'gordon', nbaId: 203932, name: 'Aaron Gordon', pos: 'PF', stars: 3, ovr: 82, salary: 18, off: 82, def: 82, reb: 80, team: 'DEN', num: '50', color: '#0E2240' },
+      { id: 'isaac', nbaId: 1628371, name: 'Jonathan Isaac', pos: 'PF', stars: 3, ovr: 80, salary: 12, off: 75, def: 92, reb: 75, team: 'ORL', num: '1', color: '#0077C0' },
+      { id: 'hield', nbaId: 1627741, name: 'Buddy Hield', pos: 'SG', stars: 3, ovr: 81, salary: 14, off: 88, def: 70, reb: 45, team: 'GSW', num: '7', color: '#1D428A' },
+      { id: 'wiggins', nbaId: 203952, name: 'Andrew Wiggins', pos: 'SF', stars: 3, ovr: 82, salary: 18, off: 84, def: 80, reb: 60, team: 'GSW', num: '22', color: '#1D428A' },
+      { id: 'kuminga', nbaId: 1630228, name: 'Jonathan Kuminga', pos: 'PF', stars: 3, ovr: 81, salary: 14, off: 84, def: 75, reb: 70, team: 'GSW', num: '00', color: '#1D428A' },
+      { id: 'podz', nbaId: 1641764, name: 'Brandin Podziemski', pos: 'SG', stars: 3, ovr: 79, salary: 8, off: 80, def: 78, reb: 55, team: 'GSW', num: '2', color: '#1D428A' },
+      { id: 'looney', nbaId: 1626172, name: 'Kevon Looney', pos: 'C', stars: 3, ovr: 79, salary: 10, off: 72, def: 85, reb: 90, team: 'GSW', num: '5', color: '#1D428A' },
+      { id: 'vassel', nbaId: 1630170, name: 'Devin Vassell', pos: 'SG', stars: 3, ovr: 82, salary: 16, off: 86, def: 78, reb: 50, team: 'SAS', num: '24', color: '#8A8D8F' },
+      { id: 'sochan', nbaId: 1631110, name: 'Jeremy Sochan', pos: 'PF', stars: 3, ovr: 80, salary: 12, off: 78, def: 82, reb: 75, team: 'SAS', num: '10', color: '#8A8D8F' },
+      { id: 'castle', nbaId: 1642264, name: 'Stephon Castle', pos: 'PG', stars: 3, ovr: 79, salary: 8, off: 80, def: 78, reb: 50, team: 'SAS', num: '5', color: '#8A8D8F' },
+      { id: 'derozan', nbaId: 201942, name: 'DeMar DeRozan', pos: 'SF', stars: 3, ovr: 84, salary: 24, off: 88, def: 75, reb: 55, team: 'SAC', num: '10', color: '#5A2D81' },
+      { id: 'harris', nbaId: 202699, name: 'Tobias Harris', pos: 'PF', stars: 3, ovr: 81, salary: 18, off: 84, def: 78, reb: 70, team: 'DET', num: '12', color: '#C8102E' },
+      { id: 'stewart', nbaId: 1630191, name: 'Isaiah Stewart', pos: 'C', stars: 3, ovr: 79, salary: 10, off: 78, def: 82, reb: 85, team: 'DET', num: '28', color: '#C8102E' },
+      { id: 'nurkic', nbaId: 203994, name: 'Jusuf Nurkic', pos: 'C', stars: 3, ovr: 80, salary: 14, off: 78, def: 80, reb: 90, team: 'PHX', num: '20', color: '#1D1160' },
+      { id: 'allen', nbaId: 1628960, name: 'Grayson Allen', pos: 'SG', stars: 3, ovr: 80, salary: 12, off: 84, def: 75, reb: 45, team: 'PHX', num: '8', color: '#1D1160' },
+      { id: 'bogdan', nbaId: 203992, name: 'Bogdan Bogdanovic', pos: 'SG', stars: 3, ovr: 81, salary: 14, off: 85, def: 75, reb: 45, team: 'ATL', num: '13', color: '#E03A3E' },
+      { id: 'thybulle', nbaId: 1629680, name: 'Matisse Thybulle', pos: 'SF', stars: 3, ovr: 78, salary: 8, off: 72, def: 90, reb: 50, team: 'POR', num: '4', color: '#E03A3E' },
+      { id: 'toumani', nbaId: 1641739, name: 'Toumani Camara', pos: 'SF', stars: 3, ovr: 78, salary: 8, off: 75, def: 85, reb: 70, team: 'POR', num: '33', color: '#E03A3E' },
+      { id: 'gradey', nbaId: 1641711, name: 'Gradey Dick', pos: 'SG', stars: 3, ovr: 78, salary: 8, off: 82, def: 70, reb: 45, team: 'TOR', num: '1', color: '#CE1141' },
+      { id: 'bitadze', nbaId: 1629048, name: 'Goga Bitadze', pos: 'C', stars: 3, ovr: 78, salary: 8, off: 75, def: 82, reb: 85, team: 'ORL', num: '35', color: '#0077C0' },
+      { id: 'beasley', nbaId: 1627736, name: 'Malik Beasley', pos: 'SG', stars: 3, ovr: 80, salary: 12, off: 86, def: 70, reb: 45, team: 'DET', num: '5', color: '#C8102E' },
+      { id: 'barnes_h', nbaId: 203084, name: 'Harrison Barnes', pos: 'SF', stars: 3, ovr: 80, salary: 14, off: 82, def: 75, reb: 60, team: 'SAS', num: '40', color: '#8A8D8F' },
+      { id: 'champagnie', nbaId: 1630577, name: 'Julian Champagnie', pos: 'SF', stars: 3, ovr: 78, salary: 8, off: 80, def: 75, reb: 55, team: 'SAS', num: '30', color: '#8A8D8F' },
+      { id: 'hendricks', nbaId: 1641707, name: 'Taylor Hendricks', pos: 'PF', stars: 2, ovr: 77, salary: 7, off: 75, def: 78, reb: 75, team: 'UTA', num: '0', color: '#002B5C' },
+      { id: 'kyshawn', nbaId: 1642273, name: 'Kyshawn George', pos: 'SF', stars: 2, ovr: 76, salary: 6, off: 75, def: 74, reb: 62, team: 'WAS', num: '18', color: '#002B5C' },
+      { id: 'cason', nbaId: 1641717, name: 'Cason Wallace', pos: 'PG', stars: 2, ovr: 77, salary: 7, off: 74, def: 82, reb: 50, team: 'OKC', num: '22', color: '#007AC1' },
+      { id: 'santi', nbaId: 1630583, name: 'Santi Aldama', pos: 'PF', stars: 2, ovr: 76, salary: 6, off: 77, def: 72, reb: 75, team: 'MEM', num: '7', color: '#5D76A9' },
+      { id: 'trayce', nbaId: 1641780, name: 'Trayce Jackson-Davis', pos: 'C', stars: 2, ovr: 76, salary: 6, off: 74, def: 76, reb: 80, team: 'GSW', num: '32', color: '#1D428A' },
+      { id: 'keon', nbaId: 1631165, name: 'Keon Ellis', pos: 'SG', stars: 2, ovr: 76, salary: 6, off: 74, def: 80, reb: 45, team: 'SAC', num: '23', color: '#5A2D81' },
+      { id: 'risacher', nbaId: 1642258, name: 'Zaccharie Risacher', pos: 'SF', stars: 1, ovr: 74, salary: 5, off: 74, def: 72, reb: 58, team: 'ATL', num: '10', color: '#E03A3E' },
+      { id: 'sarr', nbaId: 1642259, name: 'Alex Sarr', pos: 'C', stars: 1, ovr: 74, salary: 5, off: 70, def: 78, reb: 76, team: 'WAS', num: '20', color: '#002B5C' },
+      { id: 'bubu', nbaId: 1642267, name: 'Bub Carrington', pos: 'PG', stars: 1, ovr: 73, salary: 5, off: 74, def: 68, reb: 45, team: 'WAS', num: '7', color: '#002B5C' },
+      { id: 'matas', nbaId: 1641824, name: 'Matas Buzelis', pos: 'PF', stars: 1, ovr: 73, salary: 5, off: 73, def: 72, reb: 65, team: 'CHI', num: '14', color: '#CE1141' },
+      { id: 'reed', nbaId: 1642263, name: 'Reed Sheppard', pos: 'SG', stars: 1, ovr: 73, salary: 5, off: 76, def: 68, reb: 42, team: 'HOU', num: '15', color: '#CE1141' },
+      { id: 'dillingham', nbaId: 1642265, name: 'Rob Dillingham', pos: 'PG', stars: 1, ovr: 72, salary: 5, off: 75, def: 65, reb: 40, team: 'MIN', num: '4', color: '#0C2340' },
+    ];
+
+    const POSITIONS = ['PG', 'SG', 'SF', 'PF', 'C'];
+    const STORAGE_KEY = 'nba_dynasty_gm_pro_v2';
+
+    // 預設遊戲狀態
+    // owned[id] = { stars:1-5, fragments:0+, upgrades:0-10 }
+    // upgrades：每 5 張碎片升級一次，能力 +1、薪資 +5M，上限 10 次
+    const DEFAULT_STATE = {
+      coins: 4500,
+      owned: {},
+      lineup: { PG: '', SG: '', SF: '', PF: '', C: '' },
+      season: 1,
+      wins: 0,
+      losses: 0,
+      rings: 0,
+      salaryCap: 145
+    };
+
+    // 本季 MVP 計數（賽季結束後重置）
+    let seasonMvpCounts = {};
+
+    let state = loadState();
+    let toastTimer = null;
+
+    // 顯示非阻塞提示訊息（避免使用 alert）
+    function showToast(message) {
+      const banner = document.getElementById('toast-banner');
+      if (!banner) return;
+      banner.textContent = message;
+      banner.style.display = 'block';
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        banner.style.display = 'none';
+      }, 2800);
+    }
+
+    // 讀取 localStorage 存檔並做安全驗證
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_STATE);
+        const parsed = JSON.parse(raw);
+        // 兼容舊存檔：owned 以前係數字（星數），而家改為物件
+        const rawOwned = parsed.owned && typeof parsed.owned === 'object' ? parsed.owned : {};
+        const owned = {};
+        for (const [id, val] of Object.entries(rawOwned)) {
+          if (typeof val === 'number') {
+            owned[id] = { stars: Math.min(5, val), fragments: 0, upgrades: 0 };
+          } else if (val && typeof val === 'object') {
+            owned[id] = {
+              stars: Math.min(5, val.stars || 1),
+              fragments: val.fragments || 0,
+              upgrades: Math.min(10, val.upgrades || 0)
+            };
+          }
+        }
+
+        return {
+          coins: typeof parsed.coins === 'number' ? parsed.coins : 4500,
+          owned,
+          lineup: parsed.lineup && typeof parsed.lineup === 'object'
+            ? { ...DEFAULT_STATE.lineup, ...parsed.lineup }
+            : { ...DEFAULT_STATE.lineup },
+          season: typeof parsed.season === 'number' ? parsed.season : 1,
+          wins: typeof parsed.wins === 'number' ? parsed.wins : 0,
+          losses: typeof parsed.losses === 'number' ? parsed.losses : 0,
+          rings: typeof parsed.rings === 'number' ? parsed.rings : 0,
+          salaryCap: typeof parsed.salaryCap === 'number' ? parsed.salaryCap : 145
+        };
+      } catch (err) {
+        return structuredClone(DEFAULT_STATE);
+      }
+    }
+
+    // 儲存遊戲進度至 localStorage
+    function save() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (err) {
+        showToast('無法寫入本機儲存空間');
+      }
+    }
+
+    // 免費補充 GM 資金
+    function addCoins() {
+      state.coins += 2000;
+      save();
+      renderAll();
+      showToast('已補充 $2,000 GM 資金！');
+    }
+
+    // 重設存檔並恢復初始 $4,500 資金
+    function resetGame() {
+      state = structuredClone(DEFAULT_STATE);
+      seasonMvpCounts = {};
+      save();
+      document.getElementById('gacha-result').innerHTML = '';
+      document.getElementById('season-log').innerHTML = '<div style="color:var(--muted);">完成 5 個位置陣容配置後，即可開始模擬賽季！</div>';
+      renderAll();
+      showToast('已重設存檔，初始資金恢復為 $4,500（可抽 5 次五連抽）！');
+    }
+
+    // 取得球員擁有資料（保證有預設值）
+    function getOwned(id) {
+      if (!state.owned[id]) {
+        state.owned[id] = { stars: 1, fragments: 0, upgrades: 0 };
+      }
+      return state.owned[id];
+    }
+
+    // 抽到球員時：首次獲得 1★；重複先升擁有星級（最高5★），滿星後轉碎片
+    function addPlayerCopy(id) {
+      if (!state.owned[id]) {
+        // 首次獲得
+        state.owned[id] = { stars: 1, fragments: 0, upgrades: 0 };
+        return;
+      }
+      const data = state.owned[id];
+      if (data.stars < 5) {
+        data.stars += 1;          // 升擁有星級
+      } else {
+        data.fragments += 1;      // 滿星後轉碎片
+      }
+    }
+
+    // 升級：每 5 碎片 → upgrades +1（能力 +1、薪資 +5M），上限 10
+    function synthesize(id) {
+      const data = getOwned(id);
+      if (data.fragments < 5) {
+        showToast('碎片不足（需要 5 張）');
+        return;
+      }
+      if (data.upgrades >= 10) {
+        showToast('已達升級上限（+10）');
+        return;
+      }
+      data.fragments -= 5;
+      data.upgrades += 1;
+      save();
+      renderAll();
+      const p = PLAYERS_DB.find((x) => x.id === id);
+      showToast(`${p ? p.name : id} 升級成功！能力 +1、薪資 +$5M`);
+    }
+
+    // 有效能力值：只有「升級」才加能力（+1），擁有星級只係進度，唔加能力
+    function getEffectiveStats(player) {
+      const data = getOwned(player.id);
+      const upBonus = data.upgrades;
+      return {
+        stars: data.stars,
+        fragments: data.fragments,
+        upgrades: data.upgrades,
+        ovr: Math.min(109, player.ovr + upBonus),
+        off: Math.min(109, player.off + upBonus),
+        def: Math.min(109, player.def + upBonus),
+        reb: Math.min(109, player.reb + upBonus),
+        salary: player.salary + data.upgrades * 5
+      };
+    }
+
+    // 產生單張球星卡 HTML（含頭像載入失敗自動切換球衣徽章；可傳入抽卡當刻快照）
+    function renderCardHTML(player, snapshotOverride) {
+      const st = snapshotOverride || getEffectiveStats(player);
+      const stars = st.stars;
+      const starStr = '★'.repeat(stars) + '☆'.repeat(Math.max(0, 5 - stars));
+      const imgUrl = `https://ak-static.cms.nba.com/wp-content/uploads/headshots/nba/latest/1040x760/${player.nbaId}.png`;
+      const canSynth = st.fragments >= 5 && st.upgrades < 10;
+      const upLabel = st.upgrades > 0 ? ` +${st.upgrades}` : '';
+
+      const baseStarLabel = '★'.repeat(player.stars);
+
+      return `
+        <div class="player-card star-${player.stars}">
+          <div class="card-top">
+            <div class="team-glow" style="background: radial-gradient(circle at 50% 35%, ${player.color}, transparent 75%);"></div>
+            <div class="badge-ovr">
+              <div class="num">${st.ovr}</div>
+              <div class="pos">${player.pos}</div>
+            </div>
+            <div class="badge-stars">${baseStarLabel}</div>
+            <img
+              class="headshot"
+              src="${imgUrl}"
+              alt="${player.name}"
+              loading="lazy"
+              onerror="this.style.display='none'; if (this.nextElementSibling) this.nextElementSibling.style.display='flex';"
+            />
+            <div class="jersey-fallback" style="display:none; background:${player.color};">
+              <span class="tm">${player.team}</span>
+              <span class="no">#${player.num}</span>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="player-name" title="${player.name}">${player.short || player.name}</div>
+            <div class="player-sub">
+              <span>${player.team} · $${st.salary}M${upLabel}</span>
+              <span class="stars">${starStr}</span>
+            </div>
+            <div class="stats-row">
+              <div>進攻<b>${st.off}</b></div>
+              <div>防守<b>${st.def}</b></div>
+              <div>籃板<b>${st.reb}</b></div>
+            </div>
+            <div style="margin-top:6px; font-size:10px; color:var(--muted); display:flex; justify-content:space-between; align-items:center;">
+              <span>碎片 ${st.fragments}/5　升級 ${st.upgrades}/10</span>
+              ${canSynth ? `<button onclick="synthesize('${player.id}')" style="background:var(--gold); color:#111; border:none; border-radius:6px; padding:3px 8px; font-size:10px; font-weight:800; cursor:pointer;">升級</button>` : ''}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // 抽卡邏輯：單抽 $200，五連抽 $900
+    function pullGacha(count) {
+      const cost = count === 5 ? 900 : 200;
+      if (state.coins < cost) {
+        showToast('資金不足！請先按右上角「+2000 資金」。');
+        return;
+      }
+
+      state.coins -= cost;
+      const pulled = [];
+
+      for (let i = 0; i < count; i++) {
+        const r = Math.random();
+        // 嚴格遞減：6★ 2.5% ｜ 5★ 6% ｜ 4★ 12% ｜ 3★ 19.5% ｜ 2★ 25% ｜ 1★ 35%
+        let starTier;
+        if (r < 0.025) starTier = 6;
+        else if (r < 0.085) starTier = 5;
+        else if (r < 0.205) starTier = 4;
+        else if (r < 0.40) starTier = 3;
+        else if (r < 0.65) starTier = 2;
+        else starTier = 1;
+
+        const pool = PLAYERS_DB.filter((p) => p.stars === starTier);
+        const pick = pool[Math.floor(Math.random() * pool.length)];
+        addPlayerCopy(pick.id);
+        pulled.push({ player: pick, snapshot: { ...getEffectiveStats(pick) } });
+      }
+
+      save();
+      document.getElementById('gacha-result').innerHTML = pulled
+        .map((item) => renderCardHTML(item.player, item.snapshot))
+        .join('');
+      renderAll();
+      showToast(count === 5 ? '完成五連抽招募！' : '完成單抽招募！');
+    }
+
+    // 渲染已擁有球員名單：
+    // 1. 已儲夠碎片可升級（fragments >= 5 && upgrades < 10）的球員排最前，並按「未升級前初始 OVR（player.ovr）」由高至低排列
+    // 2. 其餘球員按目前有效能力值（ovr）由高至低排列
+    function renderRoster() {
+      const ids = Object.keys(state.owned).filter((id) => PLAYERS_DB.some((p) => p.id === id));
+      document.getElementById('roster-count').textContent = ids.length;
+
+      const canUpgrade = (p) => {
+        const st = getEffectiveStats(p);
+        return st.fragments >= 5 && st.upgrades < 10;
+      };
+
+      const list = ids
+        .map((id) => PLAYERS_DB.find((p) => p.id === id))
+        .filter(Boolean)
+        .sort((a, b) => {
+          const aUp = canUpgrade(a) ? 1 : 0;
+          const bUp = canUpgrade(b) ? 1 : 0;
+          if (aUp !== bUp) return bUp - aUp;
+          if (aUp === 1) {
+            // 可升級組：一律按未升級前的原來初始能力值（p.ovr）由高至低排
+            return b.ovr - a.ovr || getEffectiveStats(b).ovr - getEffectiveStats(a).ovr;
+          }
+          // 一般組：按目前有效能力值由高至低排
+          return getEffectiveStats(b).ovr - getEffectiveStats(a).ovr || b.ovr - a.ovr;
+        });
+
+      document.getElementById('roster-grid').innerHTML = list.length
+        ? list.map((p) => renderCardHTML(p)).join('')
+        : '<div style="grid-column:1/-1; color:var(--muted); font-size:12px;">尚未擁有球員，快啲抽卡招募球星！</div>';
+    }
+
+    // 渲染 5 個位置陣容與薪資帽進度條
+    function renderLineup() {
+      const container = document.getElementById('lineup-slots');
+      let totalSal = 0;
+      let totalOvr = 0;
+      let filled = 0;
+
+      container.innerHTML = POSITIONS.map((pos) => {
+        const candidates = Object.keys(state.owned)
+          .map((id) => PLAYERS_DB.find((p) => p.id === id))
+          .filter((p) => p && p.pos === pos);
+
+        const selectedId = state.lineup[pos];
+        const selectedPlayer = candidates.find((p) => p.id === selectedId) || null;
+
+        if (selectedPlayer) {
+          const st = getEffectiveStats(selectedPlayer);
+          totalSal += st.salary;
+          totalOvr += st.ovr;
+          filled++;
+        }
+
+        const opts = ['<option value="">-- 未指派球員 --</option>']
+          .concat(
+            candidates.map((p) => {
+              const st = getEffectiveStats(p);
+              return `<option value="${p.id}" ${p.id === selectedId ? 'selected' : ''}>${p.name} (OVR ${st.ovr} | $${st.salary}M)</option>`;
+            })
+          )
+          .join('');
+
+        const selectedSt = selectedPlayer ? getEffectiveStats(selectedPlayer) : null;
+
+        return `
+          <div class="lineup-slot">
+            <div>
+              <div style="font-weight:800; font-size:14px;">${pos} 位置</div>
+              <div style="font-size:11px; color:var(--muted);">${selectedSt ? selectedPlayer.team + ' · $' + selectedSt.salary + 'M' : '請選擇正選球員'}</div>
+            </div>
+            <select onchange="setLineup('${pos}', this.value)">${opts}</select>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('total-sal').textContent = totalSal;
+      document.getElementById('team-ovr').textContent = filled ? Math.round(totalOvr / filled) : 0;
+      document.getElementById('salary-cap').textContent = state.salaryCap;
+
+      const pct = Math.min(100, (totalSal / state.salaryCap) * 100);
+      const fillEl = document.getElementById('cap-fill');
+      fillEl.style.width = pct + '%';
+      fillEl.style.background = totalSal > state.salaryCap ? 'var(--red)' : 'var(--green)';
+    }
+
+    // 設定單一位置球員
+    function setLineup(pos, id) {
+      state.lineup[pos] = id;
+      save();
+      renderLineup();
+    }
+
+    // 智能最佳陣容：動態規劃在薪資帽內全局搜尋「最多填滿位置 + 最高總OVR」組合
+    function autoLineup() {
+      const cap = state.salaryCap;
+      const posOptions = POSITIONS.map((pos) => {
+        const list = Object.keys(state.owned)
+          .map((id) => PLAYERS_DB.find((p) => p.id === id))
+          .filter((p) => p && p.pos === pos)
+          .map((p) => {
+            const st = getEffectiveStats(p);
+            return { id: p.id, ovr: st.ovr, salary: st.salary };
+          })
+          .sort((a, b) => a.salary - b.salary || b.ovr - a.ovr);
+
+        // 按薪資由平到貴排序，只保留「更貴且 OVR 更高」的有效選項，保留所有低薪拼圖以湊齊 5 人
+        const pruned = [];
+        let maxOvrSeen = -1;
+        for (const item of list) {
+          if (item.salary <= cap && item.ovr > maxOvrSeen) {
+            pruned.push(item);
+            maxOvrSeen = item.ovr;
+          }
+        }
+        pruned.push(null);
+        return pruned;
+      });
+
+      let dp = Array(cap + 1).fill(null);
+      dp[0] = { filled: 0, ovr: 0, picks: [] };
+
+      for (let i = 0; i < POSITIONS.length; i++) {
+        const nextDp = Array(cap + 1).fill(null);
+        for (let s = 0; s <= cap; s++) {
+          if (!dp[s]) continue;
+          for (const opt of posOptions[i]) {
+            const addSal = opt ? opt.salary : 0;
+            const newSal = s + addSal;
+            if (newSal > cap) continue;
+
+            const cand = {
+              filled: dp[s].filled + (opt ? 1 : 0),
+              ovr: dp[s].ovr + (opt ? opt.ovr : 0),
+              picks: [...dp[s].picks, opt ? opt.id : '']
+            };
+
+            const cur = nextDp[newSal];
+            if (
+              !cur ||
+              cand.filled > cur.filled ||
+              (cand.filled === cur.filled && cand.ovr > cur.ovr)
+            ) {
+              nextDp[newSal] = cand;
+            }
+          }
+        }
+        dp = nextDp;
+      }
+
+      let best = { filled: 0, ovr: 0, sal: 0, picks: ['', '', '', '', ''] };
+      for (let s = 0; s <= cap; s++) {
+        const cur = dp[s];
+        if (!cur) continue;
+        if (
+          cur.filled > best.filled ||
+          (cur.filled === best.filled && cur.ovr > best.ovr) ||
+          (cur.filled === best.filled && cur.ovr === best.ovr && s < best.sal)
+        ) {
+          best = { filled: cur.filled, ovr: cur.ovr, sal: s, picks: cur.picks };
+        }
+      }
+
+      const nextLineup = { PG: '', SG: '', SF: '', PF: '', C: '' };
+      POSITIONS.forEach((pos, idx) => {
+        nextLineup[pos] = best.picks[idx] || '';
+      });
+
+      state.lineup = nextLineup;
+      save();
+      renderLineup();
+
+      const avgOvr = best.filled ? Math.round(best.ovr / best.filled) : 0;
+      showToast(
+        best.filled === 5
+          ? `已配出最佳陣容：總評 ${avgOvr}（薪資 $${best.sal}M / $${cap}M）`
+          : `已配出最佳陣容（已填 ${best.filled}/5 位置，薪資 $${best.sal}M）`
+      );
+    }
+
+    // 模擬賽季（單場或餘下最多 20 場）
+    function simGames(n) {
+      const team = POSITIONS.map((pos) => PLAYERS_DB.find((p) => p.id === state.lineup[pos]));
+      if (team.some((p) => !p)) {
+        showToast('請先喺「陣容配置」填滿 5 個正選位置！');
+        return;
+      }
+
+      const sal = team.reduce((sum, p) => sum + getEffectiveStats(p).salary, 0);
+      if (sal > state.salaryCap) {
+        showToast(`總薪資 $${sal}M 超出薪資帽上限 $${state.salaryCap}M，請先調整陣容！`);
+        return;
+      }
+
+      const logEl = document.getElementById('season-log');
+      if (state.wins === 0 && state.losses === 0) {
+        logEl.innerHTML = '';
+        seasonMvpCounts = {};
+      }
+
+      const avgOvr = team.reduce((sum, p) => sum + getEffectiveStats(p).ovr, 0) / 5;
+      const opponents = ['BOS', 'OKC', 'DEN', 'LAL', 'MIN', 'DAL', 'NYK', 'MIL', 'PHX', 'GSW'];
+
+      for (let i = 0; i < n; i++) {
+        if (state.wins + state.losses >= 20) break;
+
+        const opp = opponents[Math.floor(Math.random() * opponents.length)];
+        const oppOvr = 83 + Math.floor(Math.random() * 11);
+        const myScore = Math.round(avgOvr * 1.15 + (Math.random() * 24 - 10));
+        const oppScore = Math.round(oppOvr * 1.15 + (Math.random() * 24 - 10));
+        const won = myScore >= oppScore;
+
+        if (won) state.wins++;
+        else state.losses++;
+
+        const mvp = team[Math.floor(Math.random() * 5)];
+        const pts = 18 + Math.floor(Math.random() * 22);
+        const reb = 4 + Math.floor(Math.random() * 10);
+        const ast = 3 + Math.floor(Math.random() * 9);
+
+        // 累計本季 MVP 次數
+        seasonMvpCounts[mvp.id] = (seasonMvpCounts[mvp.id] || 0) + 1;
+
+        const gameNo = state.wins + state.losses;
+        const ovrDiff = Math.round(avgOvr - oppOvr);
+        const ovrDiffStr = ovrDiff > 0 ? `+${ovrDiff}` : `${ovrDiff}`;
+
+        const entry = document.createElement('div');
+        entry.className = 'log-item';
+        entry.innerHTML = `
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+            <span>
+              <b>[G${gameNo}]</b>
+              <span class="${won ? 'win' : 'loss'}">${won ? '勝' : '負'}</span>
+              vs <b>${opp}</b>
+              <span style="color:var(--muted); font-size:11px;">(${Math.round(avgOvr)} vs ${oppOvr} · ${ovrDiffStr})</span>
+            </span>
+            <span style="font-weight:800; white-space:nowrap;">${myScore}-${oppScore}</span>
+          </div>
+          <div style="font-size:11px; color:var(--muted); margin-top:2px;">
+            MVP <b style="color:var(--text);">${mvp.name}</b>　${pts}分 ${reb}板 ${ast}助
+          </div>
+        `;
+        logEl.prepend(entry);
+      }
+
+      // 每賽季共 20 場，完成後結算總冠軍、薪資帽成長、賽季 MVP 與獎勵
+      if (state.wins + state.losses >= 20) {
+        const winRate = state.wins / 20;
+        const highWinRate = winRate >= 0.7; // ≥14 勝
+        let capGain = 0;
+        if (highWinRate) {
+          state.salaryCap += 10;
+          capGain = 10;
+        }
+
+        const champ = state.wins >= 13 && Math.random() < 0.65;
+        if (champ) state.rings++;
+        const reward = champ ? 900 : 300;
+        state.coins += reward;
+
+        // 計算本季 MVP（獲選次數最多）
+        let seasonMvpName = '—';
+        let maxMvpCount = 0;
+        for (const [pid, cnt] of Object.entries(seasonMvpCounts)) {
+          if (cnt > maxMvpCount) {
+            maxMvpCount = cnt;
+            const p = PLAYERS_DB.find((x) => x.id === pid);
+            seasonMvpName = p ? p.name : pid;
+          }
+        }
+
+        const summaryEntry = document.createElement('div');
+        summaryEntry.className = 'log-item';
+        summaryEntry.style.color = 'var(--gold)';
+        summaryEntry.style.fontWeight = '800';
+        summaryEntry.style.lineHeight = '1.5';
+        let summaryText = `🏆 第 ${state.season} 賽季結束（${state.wins}勝 ${state.losses}負 · 勝率 ${(winRate * 100).toFixed(0)}%）`;
+        summaryText += `<br>本季 MVP：<b style="color:var(--text);">${seasonMvpName}</b>（${maxMvpCount} 次）`;
+        summaryText += `<br>${champ ? '勇奪 NBA 總冠軍！' : '常規賽收官'}　資金 +$${reward}`;
+        if (capGain > 0) {
+          summaryText += `<br>薪資帽成長 +$${capGain}M → 現為 $${state.salaryCap}M`;
+        } else {
+          summaryText += `<br>勝率未達 70%，薪資帽維持 $${state.salaryCap}M`;
+        }
+        summaryEntry.innerHTML = summaryText;
+        logEl.prepend(summaryEntry);
+
+        state.season++;
+        state.wins = 0;
+        state.losses = 0;
+        seasonMvpCounts = {};
+
+        if (champ && highWinRate) {
+          showToast('恭喜奪冠！薪資帽 +$10M，王朝再進一步！');
+        } else if (champ) {
+          showToast('恭喜奪得 NBA 總冠軍！');
+        } else if (highWinRate) {
+          showToast('勝率達標！薪資帽永久 +$10M');
+        } else {
+          showToast('賽季結算完成，已開啟新一季！');
+        }
+      }
+
+      save();
+      renderAll();
+    }
+
+    // 切換底部導覽分頁
+    function switchTab(tab, btn) {
+      document.querySelectorAll('.section').forEach((s) => s.classList.remove('active'));
+      document.getElementById('tab-' + tab).classList.add('active');
+      document.querySelectorAll('nav button').forEach((b) => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+    }
+
+    // 全面刷新介面顯示
+    function renderAll() {
+      document.getElementById('coins').textContent = state.coins;
+      document.getElementById('season-num').textContent = state.season;
+      document.getElementById('wins').textContent = state.wins;
+      document.getElementById('losses').textContent = state.losses;
+      document.getElementById('rings').textContent = state.rings;
+      renderRoster();
+      renderLineup();
+    }
+
+    window.addEventListener('DOMContentLoaded', renderAll);
+  </script>
+</body>
+</html>
